@@ -9,9 +9,12 @@ from .key import KeyInput
 class OnboardingRequestCreate(BaseModel):
     """Onboard a new partner and its initial public key(s)."""
 
+    # Values are trimmed first, so a field of only spaces counts as empty.
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     partner_id: str = Field(..., min_length=1, max_length=255)
     name: str = Field(..., min_length=1, max_length=255)
-    org_name: Optional[str] = Field(default=None, max_length=255)
+    org_name: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = Field(
         default=None, description="Free-text description of the onboarding request"
     )
@@ -24,6 +27,8 @@ class OnboardingRequestCreate(BaseModel):
 
 class KeyUpdateRequestCreate(BaseModel):
     """File a key rotation / update request for an existing partner."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
 
     partner_id: str = Field(..., min_length=1, max_length=255)
     description: Optional[str] = Field(

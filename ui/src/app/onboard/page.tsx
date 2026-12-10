@@ -32,14 +32,33 @@ function OnboardForm() {
   const [keys, setKeys] = useState<KeyRow[]>([emptyKey()]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [touched, setTouched] = useState(false);
 
   const isUpdate = mode === "key-update";
+
+  // Required fields; a field of only spaces counts as empty (DC-468).
+  const fieldErrors = {
+    partner_id: !partnerId.trim() ? "Enter the Partner ID." : null,
+    name: !isUpdate && !name.trim() ? "Enter the partner name." : null,
+    org_name: !isUpdate && !orgName.trim() ? "Enter the organisation." : null,
+  };
+  const hasFieldErrors = Object.values(fieldErrors).some(Boolean);
+  const fieldError = (k: keyof typeof fieldErrors) =>
+    touched && fieldErrors[k] ? (
+      <p id={`onboard-${k}-error`} role="alert" className="mt-1 text-xs text-[color:var(--color-danger)]">
+        {fieldErrors[k]}
+      </p>
+    ) : null;
+  const invalidCls = (k: keyof typeof fieldErrors) =>
+    touched && fieldErrors[k] ? " border-[color:var(--color-danger)]" : "";
 
   function setKey(i: number, patch: Partial<KeyRow>) {
     setKeys((ks) => ks.map((k, idx) => (idx === i ? { ...k, ...patch } : k)));
   }
 
   async function submit() {
+    setTouched(true);
+    if (hasFieldErrors) return;
     setBusy(true);
     setError(null);
     try {
@@ -54,7 +73,7 @@ function OnboardForm() {
       let req: PartnerRequest;
       if (isUpdate) {
         req = await api.post<PartnerRequest>("/partners/requests/key-update", {
-          partner_id: partnerId,
+          partner_id: partnerId.trim(),
           description,
           jwks_url: jwksUrl || null,
           import_from_jwks_url: importJwks,
@@ -66,9 +85,9 @@ function OnboardForm() {
         });
       } else {
         req = await api.post<PartnerRequest>("/partners/requests/onboarding", {
-          partner_id: partnerId,
-          name,
-          org_name: orgName || null,
+          partner_id: partnerId.trim(),
+          name: name.trim(),
+          org_name: orgName.trim(),
           description,
           jwks_url: jwksUrl || null,
           import_from_jwks_url: importJwks,
@@ -97,33 +116,45 @@ function OnboardForm() {
 
       <div className="card space-y-4">
         <div>
-          <label className="field-label">Partner ID *</label>
+          <label className="field-label" htmlFor="onboard-partner-id">Partner ID *</label>
           <input
-            className="field-input"
+            id="onboard-partner-id"
+            className={"field-input" + invalidCls("partner_id")}
             value={partnerId}
             disabled={isUpdate && !!presetPartner}
             onChange={(e) => setPartnerId(e.target.value)}
             placeholder="e.g. PARTNER_G2P_BRIDGE"
+            aria-invalid={touched && !!fieldErrors.partner_id}
+            aria-describedby={touched && fieldErrors.partner_id ? "onboard-partner_id-error" : undefined}
           />
+          {fieldError("partner_id")}
         </div>
 
         {!isUpdate && (
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="field-label">Name *</label>
+              <label className="field-label" htmlFor="onboard-name">Name *</label>
               <input
-                className="field-input"
+                id="onboard-name"
+                className={"field-input" + invalidCls("name")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
+                aria-invalid={touched && !!fieldErrors.name}
+                aria-describedby={touched && fieldErrors.name ? "onboard-name-error" : undefined}
               />
+              {fieldError("name")}
             </div>
             <div>
-              <label className="field-label">Organisation</label>
+              <label className="field-label" htmlFor="onboard-org-name">Organisation *</label>
               <input
-                className="field-input"
+                id="onboard-org-name"
+                className={"field-input" + invalidCls("org_name")}
                 value={orgName}
                 onChange={(e) => setOrgName(e.target.value)}
+                aria-invalid={touched && !!fieldErrors.org_name}
+                aria-describedby={touched && fieldErrors.org_name ? "onboard-org_name-error" : undefined}
               />
+              {fieldError("org_name")}
             </div>
           </div>
         )}
