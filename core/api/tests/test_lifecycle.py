@@ -95,7 +95,10 @@ def test_audit_trail_recorded(client):
 def test_reject_path(client, keys):
     client.post(
         "/partners/requests/onboarding",
-        json={"partner_id": "PARTNER_Y", "name": "Y", "keys": [{"public_key": keys["ed"]}]},
+        json={
+            "partner_id": "PARTNER_Y", "name": "Y", "org_name": "Org Y",
+            "keys": [{"public_key": keys["ed"]}],
+        },
     )
     reqs = client.get("/partners/requests", params={"partner_id": "PARTNER_Y"}).json()["requests"]
     yreq = reqs[0]["id"]
@@ -103,3 +106,32 @@ def test_reject_path(client, keys):
     assert client.get("/keys/PARTNER_Y").status_code == 404
     # A decided request cannot be approved.
     assert client.post(f"/partners/requests/{yreq}/approve", json={}).status_code == 400
+
+
+def test_onboarding_rejects_blank_required_fields(client, keys):
+    """DC-468: Partner ID, Name and Organisation are required; spaces count as empty."""
+    base = {
+        "partner_id": "PARTNER_BLANK", "name": "Blank Co", "org_name": "Blank Org",
+        "keys": [{"public_key": keys["ed"]}],
+    }
+    for field in ("partner_id", "name", "org_name"):
+        for blank in ("", "   "):
+            r = client.post("/partners/requests/onboarding", json={**base, field: blank})
+            assert r.status_code == 400, (field, blank, r.text)
+        missing = {k: v for k, v in base.items() if k != field}
+        r = client.post("/partners/requests/onboarding", json=missing)
+        assert r.status_code == 400, (field, "missing", r.text)
+    assert client.get("/partners/requests", params={"partner_id": "PARTNER_BLANK"}).json()["requests"] == []
+
+
+def test_onboarding_trims_values(client, keys):
+    r = client.post(
+        "/partners/requests/onboarding",
+        json={
+            "partner_id": "  PARTNER_TRIM ", "name": " Trim Co ", "org_name": " Trim Org ",
+            "keys": [{"public_key": keys["ed"]}],
+        },
+    )
+    assert r.status_code in (200, 201), r.text
+    reqs = client.get("/partners/requests", params={"partner_id": "PARTNER_TRIM"}).json()["requests"]
+    assert len(reqs) == 1
