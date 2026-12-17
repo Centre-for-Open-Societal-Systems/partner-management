@@ -33,6 +33,9 @@ global:
 
   # --- Shared commons IAM staff-portal-api (login/profile/logout for the UI) ---
   iamServiceUrl: 'http://commons-services-iam-staff-portal-api'
+  # Public hostname of that IAM; the UI's "Log out" sends the browser to its
+  # /auth/logout, which ends the session and shows the sign-in page.
+  iamPublicHostname: 'staff-iam.{{ .Values.global.namespace | default .Release.Namespace }}.openg2p.org'
   loginProviderId: "1"
   cookieDomain: '.{{ .Values.global.namespace | default .Release.Namespace }}.openg2p.org'
 
@@ -389,6 +392,7 @@ staffPortalUi:
     COOKIE_DOMAIN: '{{ tpl .Values.global.cookieDomain $ }}'
     REDIRECT_URL: 'https://{{ tpl .Values.global.staffPortalUiHostname $ }}'
     KEYCLOAK_LOGOUT_URL: '{{ tpl .Values.global.keycloakIssuerUrl $ }}/protocol/openid-connect/logout'
+    IAM_LOGOUT_URL: 'https://{{ tpl .Values.global.iamPublicHostname $ }}/auth/logout'
 
   envVarsFrom: {}
 
